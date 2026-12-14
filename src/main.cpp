@@ -8,6 +8,8 @@ Test program for initializing display and showing a string.
 
 12/14/2026
 Test program for connecting board to Wi-Fi and pulling weather data.
+
+Implementation of displaying weather data.
 */
 
 #include <SPI.h> //bus
@@ -18,7 +20,39 @@ Test program for connecting board to Wi-Fi and pulling weather data.
 #include <ArduinoJson.h>
 #include "secrets.h"
 
+TFT_eSPI tft;
+
+//WMO weather codes
+const char* weatherCodes(int c) {
+    if (c == 0) return "Clear";
+    if (c <= 2) return "Partly Cloudy";
+    if (c == 3) return "Overcase";
+    if (c <= 48) return "Fog";
+    if (c <= 57) return "Drizzle";
+    if (c <= 67) return "Rain";
+    if (c <= 77) return "Snow";
+    if (c <= 82) return "Showers";
+    if (c <= 86) return "Snow showers";
+    return "Unknown";
+}
+
+void showMessage(const char* msg) {
+    tft.fillScreen(TFT_BLACK);
+    tft.setTextColor(TFT_WHITE, TFT_BLACK);
+    tft.drawString(msg, 10, 10, 4);
+}
+
 void fetchWeather() {
+    //connect again if connection lost
+    if (WiFi.status() != WL_CONNECTED) {
+        WiFi.reconnect();
+        delay(5000);
+        if (WiFi.status() != WL_CONNECTED) {
+            showMessage("WiFi error");
+            return;
+        }
+    }
+
     HTTPClient http;
     //plain HTTP, change to HTTPS later
     http.begin("http://api.open-meteo.com/v1/forecast?latitude=" LAT "&longitude=" LON "&current=temperature_2m,weather_code,wind_speed_10m" "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch");
@@ -26,6 +60,7 @@ void fetchWeather() {
     if (code != 200) {
         Serial.printf("HTTP error %d\n", code);
         http.end();
+        showMessage("HTTP error");
         return;
     }
 
@@ -33,23 +68,36 @@ void fetchWeather() {
     DeserializationError err = deserializeJson(doc, http.getString());
     http.end();
     if (err) {
-        Serial.println("JSON error");
+        showMessage("JSON error");
         return;
     }
 
-    Serial.printf("Temp: %.1f F\n", doc["current"]["temperature_2m"].as<float>());
-    Serial.printf("Wind: %.1f mph\n", doc["current"]["wind_speed_10m"].as<float>());
-    Serial.printf("Weather code: %d\n", doc["current"]["weather_code"].as<int>());
+    float temp = doc["current"]["temperature_2m"];
+    float wind = doc["current"]["wind_speed_10m"];
+    int wcode = doc["current"]["weather_code"];
+    const char* t = doc["current"]["time"];
+
+    tft.fillScreen(TFT_BLACK);
+    tft.setTextColor(TFT_YELLOW, TFT_BLACK);
+    int w = tft.drawString(String(temp, 1), 10, 20, 7);
+    tft.drawString("F", 10 + w + 5, 20, 4);
+    tft.setTextColor(TFT_WHITE, TFT_BLACK);
+    tft.drawString(weatherCodes(wcode), 10, 100, 4);
+    tft.drawString("Wind " + String(wind, 1) + " mph", 10, 140, 4);
+    tft.setTextColor(TFT_DARKGREY, TFT_BLACK);
+    tft.drawString(String("Updated ") + (t + 11), 10, 210, 2); //+11 skips date
 }
 
 void setup() {
     Serial.begin(115200);
+    tft.init();
+    tft.setRotation(1);
+    showMessage("Connecting...");
     WiFi.begin(WIFI_SSID, WIFI_PASS);
     while (WiFi.status() != WL_CONNECTED) {
         delay(500);
-        Serial.print(".");
     }
-    Serial.println("WiFi connected");
+    showMessage("Connected");
 }
 
 void loop() {
