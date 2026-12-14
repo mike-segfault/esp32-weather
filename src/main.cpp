@@ -132,10 +132,10 @@ void fetchWeather() {
         return;
     }
 
-    float temp = doc["current"]["temperature_2m"];
-    float wind = doc["current"]["wind_speed_10m"];
-    int wcode = doc["current"]["weather_code"];
-    const char* t = doc["current"]["time"].as<const char*>() + 11; //"HH:MM"
+    curTemp = doc["current"]["temperature_2m"];
+    curWind = doc["current"]["wind_speed_10m"];
+    curCode = doc["current"]["weather_code"];
+    updated = doc["current"]["time"].as<const char*>() + 11; //"HH:MM"
 
     for (int i = 0; i < 3; i++) {
         dayDate[i] = doc["daily"]["time"][i].as<const char*>() + 5; //"MM-DD"
