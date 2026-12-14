@@ -84,8 +84,13 @@ void fetchWeather() {
     tft.setTextColor(TFT_WHITE, TFT_BLACK);
     tft.drawString(weatherCodes(wcode), 10, 100, 4);
     tft.drawString("Wind " + String(wind, 1) + " mph", 10, 140, 4);
+    //last updated time
     tft.setTextColor(TFT_DARKGREY, TFT_BLACK);
     tft.drawString(String("Updated ") + (t + 11), 10, 210, 2); //+11 skips date
+    //location
+    tft.setTextDatum(TR_DATUM); //top-right
+    tft.drawString(LOCATION_NAME, 310, 230, 2);
+    tft.setTextDatum(TL_DATUM); //top-left
 }
 
 void setup() {
