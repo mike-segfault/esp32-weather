@@ -12,7 +12,7 @@ Test program for initializing display and showing a string.
 
 TFT_eSPI tft;
 SPIClass touchSPI(VSPI); //separate touch chip SPI bus
-XPT2046_Touchscreen rs(33, 36); //CS, IRQ
+XPT2046_Touchscreen ts(33, 36); //CS, IRQ
 
 void setup() {
     Serial.begin(115200);
