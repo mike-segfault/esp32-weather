@@ -26,7 +26,7 @@ TFT_eSPI tft;
 const char* weatherCodes(int c) {
     if (c == 0) return "Clear";
     if (c <= 2) return "Partly Cloudy";
-    if (c == 3) return "Overcase";
+    if (c == 3) return "Overcast";
     if (c <= 48) return "Fog";
     if (c <= 57) return "Drizzle";
     if (c <= 67) return "Rain";
@@ -85,11 +85,13 @@ void fetchWeather() {
     tft.drawString(weatherCodes(wcode), 10, 100, 4);
     tft.drawString("Wind " + String(wind, 1) + " mph", 10, 140, 4);
     //last updated time
+    const int footerY = 210;
     tft.setTextColor(TFT_DARKGREY, TFT_BLACK);
-    tft.drawString(String("Updated ") + (t + 11), 10, 210, 2); //+11 skips date
+    tft.setTextDatum(TL_DATUM);
+    tft.drawString(String("Updated ") + (t + 11), 10, footerY, 2); //+11 skips date
     //location
     tft.setTextDatum(TR_DATUM); //top-right
-    tft.drawString(LOCATION_NAME, 310, 230, 2);
+    tft.drawString(LOCATION_NAME, 310, footerY, 2);
     tft.setTextDatum(TL_DATUM); //top-left
 }
 
