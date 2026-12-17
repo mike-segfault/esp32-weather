@@ -26,11 +26,18 @@ TFT_eSPI tft;
 SPIClass touchSPI(VSPI);
 XPT2046_Touchscreen ts(33, 36); //CS, IRQ
 
+//touch calibration
+const int TS_MINX = 200, TS_MAXX = 3700;
+const int TS_MINY = 240, TS_MAXY = 3800;
+//button area
+const int BTN_Y = 200, BTN_H = 36, BTN_W = 145;
+
 bool haveData = false;
 float curTemp, curWind;
 int curCode;
 String updated;
 String dayDate[3];
+String dayName[3];
 int dayCode[3];
 float dayMax[3], dayMin[3];
 int page = 0; //0 - now, 1 - forecast
@@ -49,6 +56,12 @@ const char* weatherCodes(int c) {
     return "Unknown";
 }
 
+int dayOfWeek(int y, int m, int d) {
+    static const int t[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
+    if (m < 3) y--;
+    return (y + y/4 - y/100 + y/400 + t[m-1] + d) % 7;
+}
+
 void showMessage(const char* msg) {
     tft.fillScreen(TFT_BLACK);
     tft.setTextColor(TFT_WHITE, TFT_BLACK);
@@ -56,7 +69,7 @@ void showMessage(const char* msg) {
 }
 
 void drawFooter() {
-    const int footerY = 210;
+    const int footerY = 178;
     tft.setTextColor(TFT_DARKGREY, TFT_BLACK);
     tft.setTextDatum(TL_DATUM);
     tft.drawString("Updated " + updated, 10, footerY, 2);
@@ -64,6 +77,21 @@ void drawFooter() {
     tft.drawString(LOCATION_NAME, 310, footerY, 2);
     tft.setTextDatum(TL_DATUM);
 }
+
+void drawButtons() {
+    const char* labels[2] = {"Now", "Forecast"};
+    tft.setTextDatum(MC_DATUM); //middle-center
+    for (int i = 0; i < 2; i++) {
+        int x = 10 + i * (BTN_W + 10);
+        uint16_t bg = (page == i) ? TFT_BLUE : TFT_BLACK;
+        tft.fillRoundRect(x, BTN_Y, BTN_W, BTN_H, 6, bg);
+        tft.drawRoundRect(x, BTN_Y, BTN_W, BTN_H, 6, TFT_WHITE);
+        tft.setTextColor(TFT_WHITE, bg);
+        tft.drawString(labels[i], x + BTN_W / 2, BTN_Y + BTN_H / 2, 4);
+    }
+    tft.setTextDatum(TL_DATUM);
+}
+
 void drawNow() {
     tft.fillScreen(TFT_BLACK);
     tft.setTextColor(TFT_YELLOW, TFT_BLACK);
@@ -77,19 +105,21 @@ void drawNow() {
 
 void drawForecast() {
     tft.fillScreen(TFT_BLACK);
-    tft.setTextColor(TFT_WHITE, TFT_BLACK);
-    tft.drawString("3-day forecast", 10, 10, 4);
     for (int i = 0; i < 3; i++) {
-        int x = 10 + i * 105;  //3 columns
+        int x = 10 + i * 105; //3 columns
         tft.setTextColor(TFT_WHITE, TFT_BLACK);
-        tft.drawString(dayDate[i], x, 60, 4);
-        tft.drawString(weatherCodes(dayCode[i]), x, 100, 2);
+        tft.drawString(dayName[i], x, 5, 4);
+        tft.setTextColor(TFT_DARKGREY, TFT_BLACK);
+        tft.drawString(dayDate[i], x, 35, 2);
+        tft.setTextColor(TFT_WHITE, TFT_BLACK);
+        tft.drawString(weatherCodes(dayCode[i]), x, 60, 2);
         tft.setTextColor(TFT_YELLOW, TFT_BLACK);
-        tft.drawString(String((int)round(dayMax[i])), x, 130, 4);
+        tft.drawString(String((int)round(dayMax[i])), x, 85, 4);
         tft.setTextColor(TFT_CYAN, TFT_BLACK);
-        tft.drawString(String((int)round(dayMin[i])), x, 160, 4);
+        tft.drawString(String((int)round(dayMin[i])), x, 120, 4);
     }
     drawFooter();
+    drawButtons();
 }
 
 void drawPage() {
@@ -137,8 +167,11 @@ void fetchWeather() {
     curCode = doc["current"]["weather_code"];
     updated = doc["current"]["time"].as<const char*>() + 11; //"HH:MM"
 
+    static const char* names[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
     for (int i = 0; i < 3; i++) {
-        dayDate[i] = doc["daily"]["time"][i].as<const char*>() + 5; //"MM-DD"
+        const char* s = doc["daily"]["time"][i]; //"YYYY-MM-DD"
+        dayDate[i] = s + 5; //"MM-DD"
+        dayName[i] = names[dayOfWeek(atoi(s), atoi(s + 5), atoi(s + 8))];
         dayCode[i] = doc["daily"]["weather_code"][i];
         dayMax[i] = doc["daily"]["temperature_2m_max"][i];
         dayMin[i] = doc["daily"]["temperature_2m_min"][i];
@@ -170,8 +203,18 @@ void loop() {
     }
 
     if (ts.touched()) {
-        page = 1 - page; //change between 0 and 1
-        drawPage();
+        TS_Point p = ts.getPoint();
+        int x = map(p.x, TS_MINX, TS_MAXX, 0, 320);
+        int y = map(p.y, TS_MINY, TS_MAXY, 0, 240);
+        Serial.printf("raw %d,%d -> screen %d,%d\n", p.x, p.y, x, y);
+
+        if (y >= BTN_Y) {
+            int newPage = (x < 160) ? 0 : 1;
+            if (newPage != page) {
+                page = newPage;
+                drawPage();
+            }
+        }
         while (ts.touched()) delay(10); //wait until finger is removed
     }
 }
