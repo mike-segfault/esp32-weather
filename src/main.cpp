@@ -12,6 +12,10 @@ Test program for connecting board to Wi-Fi and pulling weather data.
 Implementation of displaying weather data.
 
 3-day forecast display implementation.
+
+12/16/2026
+Hourly forcast display. Nav bar at bottom for all pages. ZIP code page finds a
+ US ZIP with zippopotam.us and keep it in flash.
 */
 
 #include <SPI.h> //bus
@@ -19,12 +23,15 @@ Implementation of displaying weather data.
 #include <XPT2046_Touchscreen.h> //for touch chip
 #include <WiFi.h>
 #include <HTTPClient.h>
+#include <WiFiClientSecure.h> //HTTPS ZIP code
 #include <ArduinoJson.h>
+#include <Preferences.h> //NVS, keeps after reboot
 #include "secrets.h"
 
 TFT_eSPI tft;
 SPIClass touchSPI(VSPI);
 XPT2046_Touchscreen ts(33, 36); //CS, IRQ
+Preferences prefs;
 
 //touch calibration
 const int TS_MINX = 200, TS_MAXX = 3700;
@@ -41,6 +48,45 @@ String dayName[3];
 int dayCode[3];
 float dayMax[3], dayMin[3];
 int page = 0; //0 - now, 1 - forecast
+
+//COLORS rgb565
+constexpr uint16_t rgb(uint8_t r, uint8_t g, uint8_t b) {
+    return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3);
+}
+const uint16_t C_BG = rgb(12, 20, 36); //dark navy background
+const uint16_t C_CARD = rgb(30, 44, 70); //cards, header, nav bar
+const uint16_t C_LINE = rgb(60, 76, 104);
+const uint16_t C_TEXT = TFT_WHITE;
+const uint16_t C_MUTED = rgb(145, 160, 185);
+const uint16_t C_ACCENT = rgb(56, 150, 255);
+const uint16_t C_WARM = rgb(255, 180, 60); //high temperatures
+const uint16_t C_COOL = rgb(120, 195, 255); //low temperatures
+const uint16_t C_RAIN = rgb(80, 150, 255);
+const uint16_t C_BAR = rgb(40, 80, 150); //rain bars
+const uint16_t C_SUN = rgb(255, 200, 40);
+const uint16_t C_CLOUD = rgb(215, 222, 232);
+const uint16_t C_DCLOUD = rgb(115, 126, 145);
+const uint16_t C_ERR = rgb(255, 95, 95);
+
+//FONTS
+#define F_SMALL &FreeSans9pt7b
+#define F_SMALLB &FreeSansBold9pt7b
+#define F_MED &FreeSans12pt7b
+#define F_MEDB &FreeSansBold12pt7b
+#define F_BIGB &FreeSansBold24pt7b
+#define F_TINY nullptr //built-in font 2
+
+//LAYOUT
+const int HEADER_H = 26;
+const int NAV_Y = 204, NAV_H = 36;
+enum {
+    P_NOW,
+    P_HOURLY,
+    P_DAILY,
+    P_ZIP
+};
+const char* TAB_NAMES[4] = {"Now", "Hourly", "3-Day", "ZIP"};
+int page = P_NOW;
 
 //WMO weather codes
 const char* weatherCodes(int c) {
