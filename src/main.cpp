@@ -88,6 +88,33 @@ enum {
 const char* TAB_NAMES[4] = {"Now", "Hourly", "3-Day", "ZIP"};
 int page = P_NOW;
 
+//KEYPAD
+const int KX0 = 134, KY0 = 32, KW = 58, KH = 38, KG = 4;
+const char* KEY_LABELS[12] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "DEL", "0", "OK"};
+const int K_DEL = 9, K_OK = 11;
+const int DEF_X = 8, DEF_Y = 150, DEF_W = 118, DEF_H = 40; //"Use default" button
+
+//LOCATION
+String locName, locLat, locLon;
+String zipEntry;
+String zipStatus = "Enter a US ZIP";
+uint16_t zipStatusColor = C_MUTED;
+
+//WEATHER DATA
+bool haveData = false;
+String statusMsg; //error for header, empty when OK
+unsigned long lastFetch = 0;
+float curTemp, curFeels, curWind;
+int curHum, curCode;
+bool curIsDay = true;
+String updated;
+const int HOURS = 12;
+int hrHour[HOURS], hrPop[HOURS];
+float hrTemp[HOURS];
+String dayName[3], dayDate[3];
+int dayCode[3], dayPop[3];
+float dayMax[3], dayMin[3];
+
 //WMO weather codes
 const char* weatherCodes(int c) {
     if (c == 0) return "Clear";
