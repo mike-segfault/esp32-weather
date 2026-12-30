@@ -7,7 +7,7 @@ Real-time weather display for the ELEGOO 2.8-inch ESP32 touchscreen (CYD, "Cheap
 - Tabs: 
     - **Now** 
     - **3-Day** 
-    - **ZIP**.
+    - **ZIP**
 - Enter a US ZIP on the keypad to change location. [Zippopotam.us](https://zippopotam.us) turns it into coordinates, which are saved to flash. **Use default** goes back to the location in `secrets.h`.
 
 ## Setup
