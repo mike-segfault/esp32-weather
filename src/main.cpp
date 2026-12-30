@@ -93,6 +93,7 @@ const char* weatherCodes(int c) {
     if (c <= 77) return "Snow";
     if (c <= 82) return "Showers";
     if (c <= 86) return "Snow showers";
+    if (c >= 95) return "Thunderstorm";
     return "Unknown";
 }
 
