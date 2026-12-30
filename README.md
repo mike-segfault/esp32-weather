@@ -13,7 +13,7 @@ Real-time weather display for the ELEGOO 2.8-inch ESP32 touchscreen (CYD, "Cheap
 ## Setup
 1. Copy `include/secrets.example.h` to `include/secrets.h` and fill it in (2.4 GHz Wi-Fi only).
 2. Install [PlatformIO](https://platformio.org/install).
-3. Plug in the board and set `upload_port` and `monitor_port` in `platformio.ini` (e.g. `/dev/ttyUSB0`, or `COM3` on Windows).
+3. Plug in the board. The port is found automatically; if it picks the wrong one, add `--upload-port COM#` (# being whichever COM port it's on, can check with **Device Manager** > **Ports (COM & LPT)**).
 
 ## Flashing
 ```
