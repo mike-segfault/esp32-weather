@@ -23,7 +23,6 @@ Hourly forcast display. Nav bar at bottom for all pages. ZIP code page finds a
 #include <XPT2046_Touchscreen.h> //for touch chip
 #include <WiFi.h>
 #include <HTTPClient.h>
-#include <WiFiClientSecure.h> //HTTPS ZIP code
 #include <ArduinoJson.h>
 #include <Preferences.h> //NVS, keeps after reboot
 #include "secrets.h"
@@ -36,18 +35,6 @@ Preferences prefs;
 //touch calibration
 const int TS_MINX = 200, TS_MAXX = 3700;
 const int TS_MINY = 240, TS_MAXY = 3800;
-//button area
-const int BTN_Y = 200, BTN_H = 36, BTN_W = 145;
-
-bool haveData = false;
-float curTemp, curWind;
-int curCode;
-String updated;
-String dayDate[3];
-String dayName[3];
-int dayCode[3];
-float dayMax[3], dayMin[3];
-int page = 0; //0 - now, 1 - forecast
 
 //COLORS rgb565
 constexpr uint16_t rgb(uint8_t r, uint8_t g, uint8_t b) {
@@ -77,15 +64,13 @@ const uint16_t C_ERR = rgb(255, 95, 95);
 #define F_TINY nullptr //built-in font 2
 
 //LAYOUT
-const int HEADER_H = 26;
-const int NAV_Y = 204, NAV_H = 36;
+const int NAV_Y = 204, NAV_H = 36, NAV_W = 320 / 3;
 enum {
     P_NOW,
-    P_HOURLY,
     P_DAILY,
     P_ZIP
 };
-const char* TAB_NAMES[4] = {"Now", "Hourly", "3-Day", "ZIP"};
+const char* TAB_NAMES[3] = {"Now", "3-Day", "ZIP"};
 int page = P_NOW;
 
 //KEYPAD
@@ -102,7 +87,7 @@ uint16_t zipStatusColor = C_MUTED;
 
 //WEATHER DATA
 bool haveData = false;
-String statusMsg; //error for header, empty when OK
+String statusMsg; //error for footer, empty when OK
 unsigned long lastFetch = 0;
 float curTemp, curFeels, curWind;
 int curHum, curCode;
@@ -145,24 +130,24 @@ void drawFooter() {
     const int footerY = 178;
     tft.setTextColor(TFT_DARKGREY, TFT_BLACK);
     tft.setTextDatum(TL_DATUM);
-    tft.drawString("Updated " + updated, 10, footerY, 2);
+    tft.drawString(statusMsg.length() ? statusMsg : "Updated " + updated, 10, footerY, 2);
     tft.setTextDatum(TR_DATUM);
-    tft.drawString(LOCATION_NAME, 310, footerY, 2);
+    tft.drawString(locName, 310, footerY, 2);
     tft.setTextDatum(TL_DATUM);
 }
 
-void drawButtons() {
-    const char* labels[2] = {"Now", "Forecast"};
+void drawButton(int x, int y, int w, int h, const char* label, uint16_t bg, int font) {
+    tft.fillRoundRect(x, y, w, h, 6, bg);
+    tft.drawRoundRect(x, y, w, h, 6, TFT_WHITE);
+    tft.setTextColor(TFT_WHITE, bg);
     tft.setTextDatum(MC_DATUM); //middle-center
-    for (int i = 0; i < 2; i++) {
-        int x = 10 + i * (BTN_W + 10);
-        uint16_t bg = (page == i) ? TFT_BLUE : TFT_BLACK;
-        tft.fillRoundRect(x, BTN_Y, BTN_W, BTN_H, 6, bg);
-        tft.drawRoundRect(x, BTN_Y, BTN_W, BTN_H, 6, TFT_WHITE);
-        tft.setTextColor(TFT_WHITE, bg);
-        tft.drawString(labels[i], x + BTN_W / 2, BTN_Y + BTN_H / 2, 4);
-    }
+    tft.drawString(label, x + w / 2, y + h / 2, font);
     tft.setTextDatum(TL_DATUM);
+}
+
+void drawNav() {
+    for (int i = 0; i < 3; i++)
+        drawButton(i * NAV_W + 2, NAV_Y, NAV_W - 4, NAV_H, TAB_NAMES[i], page == i ? TFT_BLUE : TFT_BLACK, 4);
 }
 
 void drawNow() {
@@ -192,46 +177,66 @@ void drawForecast() {
         tft.drawString(String((int)round(dayMin[i])), x, 120, 4);
     }
     drawFooter();
-    drawButtons();
+}
+
+//left side of ZIP page, redrawn on every key
+void drawZipEntry() {
+    tft.fillRect(DEF_X, KY0, DEF_W, DEF_Y - KY0 - KG, TFT_BLACK);
+    tft.drawRect(DEF_X, KY0, DEF_W, KH, TFT_WHITE);
+    tft.setTextColor(TFT_WHITE, TFT_BLACK);
+    tft.drawString(zipEntry, DEF_X + 10, KY0 + 8, 4);
+    tft.setTextColor(zipStatusColor, TFT_BLACK);
+    tft.drawString(zipStatus, DEF_X, KY0 + KH + 10, 2);
+}
+
+void drawZip() {
+    tft.fillScreen(TFT_BLACK);
+    for (int i = 0; i < 12; i++)
+        drawButton(KX0 + i % 3 * (KW + KG), KY0 + i / 3 * (KH + KG), KW, KH, KEY_LABELS[i], TFT_BLACK, 4);
+    drawButton(DEF_X, DEF_Y, DEF_W, DEF_H, "Use default", TFT_BLACK, 2);
+    drawZipEntry();
 }
 
 void drawPage() {
-    if (!haveData) return;
-    if (page == 0) drawNow();
+    if (page == P_ZIP) drawZip();
+    else if (!haveData) showMessage(statusMsg.c_str());
+    else if (page == P_NOW) drawNow();
     else drawForecast();
+    drawNav();
 }
 
-void fetchWeather() {
+//returns error message, empty when OK
+String getJson(const String& url, JsonDocument& doc) {
     //connect again if connection lost
     if (WiFi.status() != WL_CONNECTED) {
         WiFi.reconnect();
         delay(5000);
-        if (WiFi.status() != WL_CONNECTED) {
-            showMessage("WiFi error");
-            return;
-        }
+        if (WiFi.status() != WL_CONNECTED) return "WiFi error";
     }
 
     HTTPClient http;
     //plain HTTP, change to HTTPS later
-    http.begin("http://api.open-meteo.com/v1/forecast?latitude=" LAT "&longitude=" LON
-               "&current=temperature_2m,weather_code,wind_speed_10m"
-               "&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=3"
-               "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch"
-               "&timezone=auto");
+    http.begin(url);
     int code = http.GET();
     if (code != 200) {
         Serial.printf("HTTP error %d\n", code);
         http.end();
-        showMessage("HTTP error");
-        return;
+        return "HTTP error " + String(code);
     }
-
-    JsonDocument doc;
     DeserializationError err = deserializeJson(doc, http.getString());
     http.end();
-    if (err) {
-        showMessage("JSON error");
+    return err ? "JSON error" : "";
+}
+
+void fetchWeather() {
+    JsonDocument doc;
+    statusMsg = getJson("http://api.open-meteo.com/v1/forecast?latitude=" + locLat + "&longitude=" + locLon +
+               "&current=temperature_2m,weather_code,wind_speed_10m"
+               "&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=3"
+               "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch"
+               "&timezone=auto", doc);
+    if (statusMsg.length()) {
+        drawPage();
         return;
     }
 
@@ -254,6 +259,75 @@ void fetchWeather() {
     drawPage();
 }
 
+//saved ZIP location, or the one in secrets.h
+void loadLocation() {
+    locName = prefs.getString("name", LOCATION_NAME);
+    locLat = prefs.getString("lat", String(LATITUDE, 4));
+    locLon = prefs.getString("lon", String(LONGITUDE, 4));
+}
+
+void showNewLocation() {
+    zipEntry = "";
+    zipStatus = "Enter a US ZIP";
+    zipStatusColor = C_MUTED;
+    haveData = false; //old data is for the old location
+    page = P_NOW;
+    showMessage("Loading...");
+    fetchWeather();
+    lastFetch = millis();
+}
+
+void setZipStatus(const String& msg, uint16_t color) {
+    zipStatus = msg;
+    zipStatusColor = color;
+    drawZipEntry();
+}
+
+void submitZip() {
+    if (zipEntry.length() != 5) {
+        setZipStatus("Need 5 digits", C_ERR);
+        return;
+    }
+    setZipStatus("Looking up...", C_MUTED);
+
+    JsonDocument doc;
+    String err = getJson("http://api.zippopotam.us/us/" + zipEntry, doc);
+    JsonVariant place = doc["places"][0];
+    String lat = place["latitude"] | "", lon = place["longitude"] | "";
+    if (err == "HTTP error 404" || (err.isEmpty() && (lat.isEmpty() || lon.isEmpty()))) err = "ZIP not found";
+    if (err.length()) {
+        setZipStatus(err, C_ERR);
+        return;
+    }
+
+    prefs.putString("name", String(place["place name"] | "") + ", " + (place["state abbreviation"] | ""));
+    prefs.putString("lat", lat);
+    prefs.putString("lon", lon);
+    loadLocation();
+    showNewLocation();
+}
+
+void touchZip(int x, int y) {
+    if (x >= DEF_X && x < DEF_X + DEF_W && y >= DEF_Y && y < DEF_Y + DEF_H) {
+        prefs.clear();
+        loadLocation();
+        showNewLocation();
+        return;
+    }
+    if (x < KX0 || y < KY0) return;
+    int col = (x - KX0) / (KW + KG), row = (y - KY0) / (KH + KG);
+    if (col > 2 || row > 3) return;
+
+    int key = row * 3 + col;
+    if (key == K_OK) {
+        submitZip();
+        return;
+    }
+    if (key == K_DEL) zipEntry.remove(zipEntry.length() - 1);
+    else if (zipEntry.length() < 5) zipEntry += KEY_LABELS[key];
+    setZipStatus("Enter a US ZIP", C_MUTED);
+}
+
 void setup() {
     Serial.begin(115200);
     tft.init();
@@ -263,13 +337,15 @@ void setup() {
     ts.begin(touchSPI);
     ts.setRotation(1);
 
+    prefs.begin("weather");
+    loadLocation();
+
     showMessage("Connecting...");
     WiFi.begin(WIFI_SSID, WIFI_PASS);
     while (WiFi.status() != WL_CONNECTED) delay(500);
 }
 
 void loop() {
-    static unsigned long lastFetch = 0;
     if (lastFetch == 0 || millis() - lastFetch > 10UL * 60 * 1000) {
         fetchWeather();
         lastFetch = millis();
@@ -281,13 +357,16 @@ void loop() {
         int y = map(p.y, TS_MINY, TS_MAXY, 0, 240);
         Serial.printf("raw %d,%d -> screen %d,%d\n", p.x, p.y, x, y);
 
-        if (y >= BTN_Y) {
-            int newPage = (x < 160) ? 0 : 1;
+        if (y >= NAV_Y) {
+            int newPage = constrain(x / NAV_W, 0, 2);
             if (newPage != page) {
                 page = newPage;
                 drawPage();
             }
+        } else if (page == P_ZIP) {
+            touchZip(x, y);
         }
         while (ts.touched()) delay(10); //wait until finger is removed
+        delay(50); //release bounce would type a digit twice
     }
 }
