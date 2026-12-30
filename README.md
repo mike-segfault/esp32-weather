@@ -2,6 +2,8 @@
 
 Real-time weather display for the ELEGOO 2.8-inch ESP32 touchscreen (CYD, "Cheap Yellow Display").
 
+![Simulated screenshots of the ZIP, Now and 3-Day pages, plus error messages](docs/screenshots.png)
+
 ## How it works
 - Connects to Wi-Fi and pulls weather from [Open-Meteo](https://open-meteo.com) every 10 minutes.
 - Tabs: 
