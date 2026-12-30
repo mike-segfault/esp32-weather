@@ -1,6 +1,25 @@
 # esp32-weather
 
-Real-time weather display for the ELEGOO 2.8-inch ESP32 touchscreen.
+Real-time weather display for the ELEGOO 2.8-inch ESP32 touchscreen (CYD, "Cheap Yellow Display").
+
+## How it works
+- Connects to Wi-Fi and pulls weather from [Open-Meteo](https://open-meteo.com) every 10 minutes.
+- Tabs: 
+    - **Now** 
+    - **3-Day** 
+    - **ZIP**.
+- Enter a US ZIP on the keypad to change location. [Zippopotam.us](https://zippopotam.us) turns it into coordinates, which are saved to flash. **Use default** goes back to the location in `secrets.h`.
 
 ## Setup
-1. Copy `include/secrets.example.h` to `include/secrets.h` and fill it in.
+1. Copy `include/secrets.example.h` to `include/secrets.h` and fill it in (2.4 GHz Wi-Fi only).
+2. Install [PlatformIO](https://platformio.org/install).
+3. Plug in the board and set `upload_port` and `monitor_port` in `platformio.ini` (e.g. `/dev/ttyUSB0`, or `COM3` on Windows).
+
+## Flashing
+```
+pio run -t upload
+pio device monitor
+```
+If the upload is stuck on `Connecting...`, hold the **BOOT** button and simultaneously tap the **RESET** button, release **BOOT**, then upload again. Tap the **RESET** button afterwards if the screen stays blank.
+
+If taps are off, adjust the `TS_MIN`/`TS_MAX` values in `src/main.cpp`. The serial monitor prints each tap's coordinates.
