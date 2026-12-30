@@ -22,28 +22,8 @@ const int TS_MINY = 240, TS_MAXY = 3800;
 constexpr uint16_t rgb(uint8_t r, uint8_t g, uint8_t b) {
     return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3);
 }
-const uint16_t C_BG = rgb(12, 20, 36); //dark navy background
-const uint16_t C_CARD = rgb(30, 44, 70); //cards, header, nav bar
-const uint16_t C_LINE = rgb(60, 76, 104);
-const uint16_t C_TEXT = TFT_WHITE;
 const uint16_t C_MUTED = rgb(145, 160, 185);
-const uint16_t C_ACCENT = rgb(56, 150, 255);
-const uint16_t C_WARM = rgb(255, 180, 60); //high temperatures
-const uint16_t C_COOL = rgb(120, 195, 255); //low temperatures
-const uint16_t C_RAIN = rgb(80, 150, 255);
-const uint16_t C_BAR = rgb(40, 80, 150); //rain bars
-const uint16_t C_SUN = rgb(255, 200, 40);
-const uint16_t C_CLOUD = rgb(215, 222, 232);
-const uint16_t C_DCLOUD = rgb(115, 126, 145);
 const uint16_t C_ERR = rgb(255, 95, 95);
-
-//FONTS
-#define F_SMALL &FreeSans9pt7b
-#define F_SMALLB &FreeSansBold9pt7b
-#define F_MED &FreeSans12pt7b
-#define F_MEDB &FreeSansBold12pt7b
-#define F_BIGB &FreeSansBold24pt7b
-#define F_TINY nullptr //built-in font 2
 
 //LAYOUT
 const int NAV_Y = 204, NAV_H = 36, NAV_W = 320 / 3;
@@ -71,15 +51,11 @@ uint16_t zipStatusColor = C_MUTED;
 bool haveData = false;
 String statusMsg; //error for footer, empty when OK
 unsigned long lastFetch = 0;
-float curTemp, curFeels, curWind;
-int curHum, curCode;
-bool curIsDay = true;
+float curTemp, curWind;
+int curCode;
 String updated;
-const int HOURS = 12;
-int hrHour[HOURS], hrPop[HOURS];
-float hrTemp[HOURS];
 String dayName[3], dayDate[3];
-int dayCode[3], dayPop[3];
+int dayCode[3];
 float dayMax[3], dayMin[3];
 
 //WMO weather codes
