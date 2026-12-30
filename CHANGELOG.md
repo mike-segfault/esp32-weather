@@ -4,7 +4,7 @@
 - ZIP code page finds a US ZIP with zippopotam.us and keeps it in flash.
 
 ## 12/16/2026
-- Hourly forecast display.
+- ~~Hourly forecast display.~~
 - Nav bar at bottom for all pages.
 
 ## 12/14/2026
