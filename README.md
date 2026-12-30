@@ -8,7 +8,7 @@ Real-time weather display for the ELEGOO 2.8-inch ESP32 touchscreen (CYD, "Cheap
     - **Now** 
     - **3-Day** 
     - **ZIP**
-- Enter a US ZIP on the keypad to change location. [Zippopotam.us](https://zippopotam.us) turns it into coordinates, which are saved to flash. **Use default** goes back to the location in `secrets.h`.
+- Enter a US ZIP on the keypad to change location. [Zippopotam.us](https://zippopotam.us) turns it into coordinates, which are saved to flash. Until then it uses the location in `secrets.h`.
 
 ## Setup
 1. Copy `include/secrets.example.h` to `include/secrets.h` and fill it in (2.4 GHz Wi-Fi only).

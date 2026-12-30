@@ -1,23 +1,5 @@
 //turning this into an INO file later
 
-/*
-main.cpp
-
-12/13/2026
-Test program for initializing display and showing a string.
-
-12/14/2026
-Test program for connecting board to Wi-Fi and pulling weather data.
-
-Implementation of displaying weather data.
-
-3-day forecast display implementation.
-
-12/16/2026
-Hourly forcast display. Nav bar at bottom for all pages. ZIP code page finds a
- US ZIP with zippopotam.us and keep it in flash.
-*/
-
 #include <SPI.h> //bus
 #include <TFT_eSPI.h> //drawing on display
 #include <XPT2046_Touchscreen.h> //for touch chip
@@ -77,7 +59,7 @@ int page = P_NOW;
 const int KX0 = 134, KY0 = 32, KW = 58, KH = 38, KG = 4;
 const char* KEY_LABELS[12] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "DEL", "0", "OK"};
 const int K_DEL = 9, K_OK = 11;
-const int DEF_X = 8, DEF_Y = 150, DEF_W = 118, DEF_H = 40; //"Use default" button
+const int ENTRY_X = 8, ENTRY_W = 118; //typed ZIP and status
 
 //LOCATION
 String locName, locLat, locLon;
@@ -181,19 +163,18 @@ void drawForecast() {
 
 //left side of ZIP page, redrawn on every key
 void drawZipEntry() {
-    tft.fillRect(DEF_X, KY0, DEF_W, DEF_Y - KY0 - KG, TFT_BLACK);
-    tft.drawRect(DEF_X, KY0, DEF_W, KH, TFT_WHITE);
+    tft.fillRect(ENTRY_X, KY0, ENTRY_W, NAV_Y - KY0, TFT_BLACK);
+    tft.drawRect(ENTRY_X, KY0, ENTRY_W, KH, TFT_WHITE);
     tft.setTextColor(TFT_WHITE, TFT_BLACK);
-    tft.drawString(zipEntry, DEF_X + 10, KY0 + 8, 4);
+    tft.drawString(zipEntry, ENTRY_X + 10, KY0 + 8, 4);
     tft.setTextColor(zipStatusColor, TFT_BLACK);
-    tft.drawString(zipStatus, DEF_X, KY0 + KH + 10, 2);
+    tft.drawString(zipStatus, ENTRY_X, KY0 + KH + 10, 2);
 }
 
 void drawZip() {
     tft.fillScreen(TFT_BLACK);
     for (int i = 0; i < 12; i++)
         drawButton(KX0 + i % 3 * (KW + KG), KY0 + i / 3 * (KH + KG), KW, KH, KEY_LABELS[i], TFT_BLACK, 4);
-    drawButton(DEF_X, DEF_Y, DEF_W, DEF_H, "Use default", TFT_BLACK, 2);
     drawZipEntry();
 }
 
@@ -266,17 +247,6 @@ void loadLocation() {
     locLon = prefs.getString("lon", String(LONGITUDE, 4));
 }
 
-void showNewLocation() {
-    zipEntry = "";
-    zipStatus = "Enter a US ZIP";
-    zipStatusColor = C_MUTED;
-    haveData = false; //old data is for the old location
-    page = P_NOW;
-    showMessage("Loading...");
-    fetchWeather();
-    lastFetch = millis();
-}
-
 void setZipStatus(const String& msg, uint16_t color) {
     zipStatus = msg;
     zipStatusColor = color;
@@ -304,16 +274,17 @@ void submitZip() {
     prefs.putString("lat", lat);
     prefs.putString("lon", lon);
     loadLocation();
-    showNewLocation();
+    zipEntry = "";
+    zipStatus = "Enter a US ZIP";
+    zipStatusColor = C_MUTED;
+    haveData = false; //old data is for the old location
+    page = P_NOW;
+    showMessage("Loading...");
+    fetchWeather();
+    lastFetch = millis();
 }
 
 void touchZip(int x, int y) {
-    if (x >= DEF_X && x < DEF_X + DEF_W && y >= DEF_Y && y < DEF_Y + DEF_H) {
-        prefs.clear();
-        loadLocation();
-        showNewLocation();
-        return;
-    }
     if (x < KX0 || y < KY0) return;
     int col = (x - KX0) / (KW + KG), row = (y - KY0) / (KH + KG);
     if (col > 2 || row > 3) return;
